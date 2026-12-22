@@ -1,0 +1,26 @@
+# Copyright (c) Chandragupt Singh
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../schemas/param_schema.json
+
+$schema: param_schema.json#
+kind: parameter
+name: MPMPDELEG_PMPNUM_TYPE
+long_name: Type of the mpmpdeleg.pmpnum field
+description: |
+  Whether the partition between PMP and SPMP entries can change.
+
+  * 'read-only': mpmpdeleg.pmpnum is hardwired to MPMPDELEG_PMPNUM_RO_VALUE.
+  * 'rw': mpmpdeleg.pmpnum is writable.
+schema:
+  type: string
+  enum:
+    - read-only
+    - rw
+definedBy:
+  allOf:
+    - extension:
+        name: Smpmpdeleg
+    - param:
+        name: NUM_PMP_ENTRIES
+        greaterThan: 0

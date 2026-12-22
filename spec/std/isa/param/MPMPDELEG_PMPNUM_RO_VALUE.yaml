@@ -1,0 +1,30 @@
+# Copyright (c) Chandragupt Singh
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../schemas/param_schema.json
+
+$schema: param_schema.json#
+kind: parameter
+name: MPMPDELEG_PMPNUM_RO_VALUE
+long_name: Hardwired value of the mpmpdeleg.pmpnum field
+description: |
+  Value of mpmpdeleg.pmpnum when the partition between PMP and SPMP entries is hardwired.
+
+  Must be between 0 and NUM_USABLE_PMP_ENTRIES, inclusive.
+schema:
+  type: integer
+  minimum: 0
+  maximum: 64
+definedBy:
+  allOf:
+    - extension:
+        name: Smpmpdeleg
+    - param:
+        name: MPMPDELEG_PMPNUM_TYPE
+        equal: read-only
+requirements:
+  idl(): |
+    for (U32 i = 0; i < 64; i++) {
+      NUM_USABLE_PMP_ENTRIES == i -> MPMPDELEG_PMPNUM_RO_VALUE <= i;
+    }
+  reason: mpmpdeleg.pmpnum cannot exceed the number of writable PMP entries
