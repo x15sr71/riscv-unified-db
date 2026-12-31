@@ -1,0 +1,70 @@
+# Copyright (c) Chandragupt Singh
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# yaml-language-server: $schema=../../../../schemas/csr_schema.json
+$schema: csr_schema.json#
+kind: csr
+name: mpmpdeleg
+long_name: Machine PMP Delegation
+address: 0x316
+writable: true
+priv_mode: M
+length: MXLEN
+definedBy:
+  allOf:
+    - extension:
+        name: Smpmpdeleg
+    - param:
+        name: NUM_PMP_ENTRIES
+        greaterThan: 0
+        reason: There are no PMP entries to share between PMP and SPMP otherwise.
+description: |
+  Controls how the PMP entries are shared between PMP and SPMP.
+  Writable PMP entries with an index greater than or equal to `pmpnum` are delegated to S-mode as
+  SPMP entries.
+
+fields:
+  pmpnum:
+    location: 6-0
+    long_name: Number of PMP entries that are not delegated
+    description: |
+      Index of the first PMP entry that is delegated to SPMP.
+
+      Writing zero delegates all writable PMP entries. Writing a value greater than or equal to the
+      number of writable PMP entries sets the field to that number, and delegates none.
+
+      The field cannot be set to an index that is less than or equal to that of a locked PMP entry.
+      Such a write is ignored. Locked SPMP entries do not restrict writes.
+
+      An implementation may hardwire this field.
+    type(): |
+      return (MPMPDELEG_PMPNUM_TYPE == "read-only") ? CsrFieldType::RO : CsrFieldType::RWR;
+    reset_value(): |
+      return (MPMPDELEG_PMPNUM_TYPE == "read-only") ? MPMPDELEG_PMPNUM_RO_VALUE : NUM_USABLE_PMP_ENTRIES;
+    sw_write(csr_value): |
+      if (MPMPDELEG_PMPNUM_TYPE == "read-only") {
+        return MPMPDELEG_PMPNUM_RO_VALUE;
+      }
+      if (csr_value.pmpnum >= NUM_USABLE_PMP_ENTRIES) {
+        return NUM_USABLE_PMP_ENTRIES;
+      }
+      # Only entries below the current pmpnum are PMP entries. The lock bit of any other entry
+      # belongs to SPMP, and M-mode can override it.
+      Bits<12> pmpcfg0_addr = 0x3a0;
+      for (U32 i = csr_value.pmpnum; i < CSR[mpmpdeleg].pmpnum; i++) {
+        Bits<12> pmpcfg_idx;
+        Bits<6> shamt;
+        if (MXLEN == 64) {
+          pmpcfg_idx = pmpcfg0_addr + (i/8)*2;
+          shamt = (i % 8)*8;
+        } else {
+          pmpcfg_idx = pmpcfg0_addr + (i/4);
+          shamt = (i % 4)*8;
+        }
+        Csr pmpcfg_csr = direct_csr_lookup(pmpcfg_idx);
+        PmpCfg cfg = (csr_hw_read(pmpcfg_csr) >> shamt)[7:0];
+        if (cfg.L == 1) {
+          return CSR[mpmpdeleg].pmpnum;
+        }
+      }
+      return csr_value.pmpnum;
